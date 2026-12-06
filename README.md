@@ -16,14 +16,14 @@ To copy changes from this Mac to daffy and restart:
 
 ```sh
 rsync -a --exclude .git --exclude .DS_Store --exclude tv-config.json --exclude remote.log \
-  ~/Documents/TV/ ben@192.168.178.12:TV_remote/
+  ~/Documents/20261206_TV_remote/ ben@192.168.178.12:TV_remote/
 ssh ben@192.168.178.12 TV_remote/tvremote.sh restart
 ```
 
 ## Start it by hand (any computer)
 
 ```sh
-cd ~/Documents/TV
+cd ~/Documents/20261206_TV_remote
 npm install   # only the first time
 npm start
 ```
