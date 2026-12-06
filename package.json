@@ -1,0 +1,13 @@
+{
+  "name": "samsung-tv-remote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remote control for a Samsung Smart TV, usable from a browser or phone",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

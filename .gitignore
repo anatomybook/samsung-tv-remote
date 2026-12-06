@@ -1,0 +1,10 @@
+# Installed by `npm install`
+node_modules/
+
+# Created while running. tv-config.json holds the TV's access token: keep it out of Git.
+tv-config.json
+remote.log
+server.out
+daemon.pid
+
+.DS_Store

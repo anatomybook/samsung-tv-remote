@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TV Remote">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<title>TV Remote</title>
+<style>
+  :root {
+    --bg: #0b0c0f;
+    --body: #17191e;
+    --body-2: #121418;
+    --btn: #23262d;
+    --btn-hover: #2a2e36;
+    --btn-active: #343843;
+    --line: rgba(255, 255, 255, .07);
+    --text: #eceef2;
+    --text-2: #c5c8cf;
+    --muted: #8b8f99;
+    --accent: #4c8dff;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    justify-content: center;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg {
+    width: 20px; height: 20px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  .remote { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; }
+  @media (min-width: 600px) {
+    body { align-items: flex-start; padding-top: 40px; }
+    .remote {
+      background: linear-gradient(180deg, var(--body), var(--body-2));
+      border: 1px solid var(--line);
+      border-radius: 40px;
+      padding: 24px 22px 22px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .04);
+    }
+  }
+  .controls { display: flex; flex-direction: column; gap: 16px; transition: opacity .25s; }
+  body.tv-off .controls { opacity: .4; }
+
+  /* ---------- header ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tv { min-width: 0; }
+  .tv-name { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 13px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #5a5f69; flex: none; }
+  .status[data-tone="ok"] .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, .15); }
+  .status[data-tone="wait"] .dot { background: var(--amber); animation: pulse 1.2s ease-in-out infinite; }
+  .status[data-tone="bad"] .dot { background: var(--red); }
+  .status[data-tone="wait"] #statusText { color: var(--text-2); }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .link { color: var(--accent); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    height: 48px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    background: var(--btn);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+    transition: background .12s, transform .08s;
+  }
+  .btn:hover { background: var(--btn-hover); }
+  .btn.held, .btn.flash { background: var(--btn-active); transform: scale(.96); }
+  .pill { font-size: 13px; color: var(--text-2); }
+  .pill svg { width: 17px; height: 17px; }
+  .row { display: grid; gap: 10px; }
+  .three { grid-template-columns: repeat(3, 1fr); }
+
+  .power { width: 52px; height: 52px; border-radius: 50%; color: var(--red); }
+  .power svg { width: 22px; height: 22px; stroke-width: 2.4; }
+  body.tv-off .power { color: var(--green); box-shadow: 0 0 0 1px rgba(52, 211, 153, .35), inset 0 1px 0 rgba(255, 255, 255, .05); }
+
+  /* ---------- d-pad ---------- */
+  .dpad {
+    width: min(236px, 66vw);
+    aspect-ratio: 1;
+    margin: 2px auto;
+    display: grid;
+    grid-template: 1fr 1.1fr 1fr / 1fr 1.1fr 1fr;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, #272b32, #1b1e23 70%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 10px 28px rgba(0, 0, 0, .35);
+  }
+  .arrow {
+    display: flex; align-items: center; justify-content: center;
+    color: #a9aeb8; border-radius: 50%; touch-action: none;
+    transition: color .1s, background .1s;
+  }
+  .arrow svg { width: 26px; height: 26px; stroke-width: 2.4; }
+  .arrow.held, .arrow.flash { color: #fff; background: rgba(255, 255, 255, .07); }
+  .up { grid-area: 1 / 2; } .left { grid-area: 2 / 1; } .right { grid-area: 2 / 3; } .down { grid-area: 3 / 2; }
+  .ok {
+    grid-area: 2 / 2;
+    border-radius: 50%;
+    background: #2e323a;
+    box-shadow: 0 0 0 6px #1d2025, inset 0 1px 0 rgba(255, 255, 255, .08);
+    font-weight: 600; font-size: 15px; letter-spacing: .06em;
+    transition: background .1s, transform .08s;
+  }
+  .ok.held, .ok.flash { background: var(--accent); transform: scale(.96); }
+
+  /* ---------- volume / channel ---------- */
+  .rockers { display: grid; grid-template-columns: 68px 1fr 68px; align-items: center; gap: 12px; padding: 0 8px; }
+  .rocker {
+    height: 156px;
+    display: flex; flex-direction: column; align-items: center;
+    background: var(--btn);
+    border-radius: 34px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+  }
+  .rocker button { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; touch-action: none; transition: background .1s; }
+  .rocker button.held, .rocker button.flash { background: var(--btn-active); }
+  .rocker span { font-size: 11px; font-weight: 600; letter-spacing: .14em; color: var(--muted); }
+  .middle { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .round { width: 54px; height: 54px; border-radius: 50%; color: var(--text-2); }
+
+  .media { grid-template-columns: repeat(5, 1fr); }
+  .media .btn { height: 44px; border-radius: 22px; color: var(--text-2); }
+  .media svg { width: 17px; height: 17px; fill: currentColor; stroke-width: 1.5; }
+  .media [data-key="KEY_STOP"] svg { width: 15px; height: 15px; }
+
+  /* ---------- tabs & panels ---------- */
+  .tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    margin-top: 4px; padding: 4px;
+    background: #101216; border: 1px solid var(--line); border-radius: 14px;
+  }
+  .tabs button { height: 36px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--btn); color: var(--text); }
+  .panel { min-height: 150px; }
+
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 10px; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .tile {
+    width: 100%; aspect-ratio: 1;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 18px;
+    background: var(--c);
+    color: #fff; font-size: 20px; font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -10px 20px rgba(0, 0, 0, .15);
+    transition: transform .08s;
+  }
+  .app:active .tile { transform: scale(.93); }
+  .app-name { max-width: 100%; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note { font-size: 12px; color: var(--muted); margin: 12px 2px 0; }
+
+  .colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+  .color { height: 34px; position: relative; }
+  .color::after { content: ""; position: absolute; inset: 14px 32%; border-radius: 3px; background: var(--c); }
+  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .numpad .btn { font-size: 19px; font-weight: 500; }
+  .numpad .small { font-size: 12px; font-weight: 500; color: var(--text-2); }
+
+  .kb { display: flex; gap: 8px; }
+  .kb input {
+    flex: 1; min-width: 0; height: 48px; padding: 0 14px;
+    background: #101216; color: var(--text);
+    border: 1px solid var(--line); border-radius: 14px;
+    font: inherit; font-size: 16px;
+    -webkit-user-select: text; user-select: text;
+  }
+  .kb input:focus { outline: none; border-color: var(--accent); }
+  .send { padding: 0 20px; background: var(--accent); color: #fff; font-weight: 600; }
+  .send:hover { background: #5d98ff; }
+  .hint { margin: 10px 2px 0; font-size: 13px; color: var(--muted); }
+  .hint.live { color: var(--green); }
+
+  .shortcuts { display: none; margin: 2px 0 0; font-size: 12px; line-height: 1.7; color: var(--muted); text-align: center; }
+  .shortcuts kbd { font: inherit; color: var(--text-2); }
+  @media (hover: hover) and (pointer: fine) { .shortcuts { display: block; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+    max-width: min(92vw, 420px); padding: 11px 15px;
+    background: #2a1b1e; color: #fecaca; border: 1px solid rgba(248, 113, 113, .3);
+    border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+    opacity: 0; transform: translate(-50%, 16px); pointer-events: none;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.info { background: #19213a; color: #dbe6ff; border-color: rgba(76, 141, 255, .35); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body class="tv-off">
+<main class="remote">
+  <header class="top">
+    <div class="tv">
+      <div class="tv-name" id="tvName">Samsung TV</div>
+      <div class="status" id="status" data-tone="wait">
+        <span class="dot"></span><span id="statusText">Starting…</span>
+        <button class="link" id="retry" hidden>Try again</button>
+      </div>
+    </div>
+    <button class="btn power" id="power" aria-label="Power" data-icon="power"></button>
+  </header>
+
+  <div class="controls">
+    <div class="row three">
+      <button class="btn pill" data-key="KEY_SOURCE" data-icon="source">Source</button>
+      <button class="btn pill" data-key="KEY_HOME" data-icon="home">Home</button>
+      <button class="btn pill" data-key="KEY_MENU" data-icon="settings">Settings</button>
+    </div>
+
+    <div class="dpad">
+      <button class="arrow up" data-key="KEY_UP" data-repeat aria-label="Up" data-icon="up"></button>
+      <button class="arrow left" data-key="KEY_LEFT" data-repeat aria-label="Left" data-icon="left"></button>
+      <button class="ok" data-key="KEY_ENTER">OK</button>
+      <button class="arrow right" data-key="KEY_RIGHT" data-repeat aria-label="Right" data-icon="right"></button>
+      <button class="arrow down" data-key="KEY_DOWN" data-repeat aria-label="Down" data-icon="down"></button>
+    </div>
+
+    <div class="row three">
+      <button class="btn pill" data-key="KEY_RETURN" data-icon="back">Back</button>
+      <button class="btn pill" data-key="KEY_INFO" data-icon="info">Info</button>
+      <button class="btn pill" data-key="KEY_EXIT" data-icon="x">Exit</button>
+    </div>
+
+    <div class="rockers">
+      <div class="rocker">
+        <button data-key="KEY_VOLUP" data-repeat aria-label="Volume up" data-icon="plus"></button>
+        <span>VOL</span>
+        <button data-key="KEY_VOLDOWN" data-repeat aria-label="Volume down" data-icon="minus"></button>
+      </div>
+      <div class="middle">
+        <button class="btn round" data-key="KEY_MUTE" aria-label="Mute" data-icon="mute"></button>
+        <button class="btn round" data-key="KEY_GUIDE" aria-label="TV guide" data-icon="guide"></button>
+      </div>
+      <div class="rocker">
+        <button data-key="KEY_CHUP" data-repeat aria-label="Channel up" data-icon="up"></button>
+        <span>CH</span>
+        <button data-key="KEY_CHDOWN" data-repeat aria-label="Channel down" data-icon="down"></button>
+      </div>
+    </div>
+
+    <div class="row media">
+      <button class="btn" data-key="KEY_REWIND" data-repeat aria-label="Rewind" data-icon="rewind"></button>
+      <button class="btn" data-key="KEY_PLAY" aria-label="Play" data-icon="play"></button>
+      <button class="btn" data-key="KEY_PAUSE" aria-label="Pause" data-icon="pause"></button>
+      <button class="btn" data-key="KEY_STOP" aria-label="Stop" data-icon="stop"></button>
+      <button class="btn" data-key="KEY_FF" data-repeat aria-label="Fast forward" data-icon="forward"></button>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="apps" aria-selected="true">Apps</button>
+      <button role="tab" data-tab="numbers" aria-selected="false">123</button>
+      <button role="tab" data-tab="keyboard" aria-selected="false">Keyboard</button>
+    </nav>
+
+    <section class="panel" id="panel-apps">
+      <div class="apps" id="apps"></div>
+      <p class="note" id="appsNote" hidden>Your installed apps will appear here once the TV is connected.</p>
+    </section>
+
+    <section class="panel" id="panel-numbers" hidden>
+      <div class="colors">
+        <button class="btn color" data-key="KEY_RED" aria-label="Red" style="--c:#ef4444"></button>
+        <button class="btn color" data-key="KEY_GREEN" aria-label="Green" style="--c:#22c55e"></button>
+        <button class="btn color" data-key="KEY_YELLOW" aria-label="Yellow" style="--c:#eab308"></button>
+        <button class="btn color" data-key="KEY_CYAN" aria-label="Blue" style="--c:#3b82f6"></button>
+      </div>
+      <div class="numpad">
+        <button class="btn" data-key="KEY_1">1</button>
+        <button class="btn" data-key="KEY_2">2</button>
+        <button class="btn" data-key="KEY_3">3</button>
+        <button class="btn" data-key="KEY_4">4</button>
+        <button class="btn" data-key="KEY_5">5</button>
+        <button class="btn" data-key="KEY_6">6</button>
+        <button class="btn" data-key="KEY_7">7</button>
+        <button class="btn" data-key="KEY_8">8</button>
+        <button class="btn" data-key="KEY_9">9</button>
+        <button class="btn small" data-key="KEY_CH_LIST">CH List</button>
+        <button class="btn" data-key="KEY_0">0</button>
+        <button class="btn small" data-key="KEY_PRECH">Last CH</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-keyboard" hidden>
+      <form class="kb" id="textForm">
+        <input id="textInput" type="text" placeholder="Type text for the TV…" autocomplete="off"
+               autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+        <button class="btn send" type="submit">Send</button>
+      </form>
+      <p class="hint" id="kbHint">Select a search or text box on the TV first, then type here.</p>
+    </section>
+
+    <p class="shortcuts">
+      <kbd>Arrows</kbd> navigate · <kbd>Enter</kbd> OK · <kbd>Esc</kbd> back · <kbd>H</kbd> home ·
+      <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> channel ·
+      <kbd>0–9</kbd> numbers · <kbd>Space</kbd> play/pause
+    </p>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  const ICONS = {
+    power: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/>',
+    source: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    mute: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
+    guide: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+    rewind: '<path d="M11 19 2 12l9-7zM22 19l-9-7 9-7z"/>',
+    play: '<path d="M7 4.5v15L19.5 12z"/>',
+    pause: '<path d="M6.5 4.5h3.5v15H6.5zM14 4.5h3.5v15H14z"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    forward: '<path d="m13 19 9-7-9-7zM2 19l9-7-9-7z"/>',
+  };
+  for (const el of document.querySelectorAll('[data-icon]')) {
+    el.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[el.dataset.icon]}</svg>`);
+  }
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- talking to the server ----------
+  async function api(path, body = {}) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+  }
+
+  let toastTimer;
+  function toast(message, kind = 'error') {
+    const el = $('toast');
+    el.textContent = message;
+    el.className = `toast show ${kind}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), kind === 'error' ? 5000 : 2500);
+  }
+  const showError = err => toast(err.message || String(err));
+  const buzz = () => navigator.vibrate && navigator.vibrate(8);
+
+  let playing = false;
+  function press(key, repeated = false) {
+    if (!repeated) buzz();
+    if (key === 'KEY_PLAY') playing = true;
+    if (key === 'KEY_PAUSE') playing = false;
+    return api('/api/key', { key }).catch(showError);
+  }
+
+  function flash(key) {
+    const el = document.querySelector(`[data-key="${key}"]`);
+    if (!el) return;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 140);
+  }
+
+  // ---------- buttons (hold arrows, volume, channel to repeat) ----------
+  for (const btn of document.querySelectorAll('[data-key]')) {
+    const key = btn.dataset.key;
+    const repeat = 'repeat' in btn.dataset;
+    let delay, interval;
+    const release = () => { clearTimeout(delay); clearInterval(interval); btn.classList.remove('held'); };
+
+    btn.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      btn.classList.add('held');
+      if (!repeat) return;
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      press(key);
+      delay = setTimeout(() => { interval = setInterval(() => press(key, true), 140); }, 450);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) {
+      btn.addEventListener(type, release);
+    }
+    btn.addEventListener('click', e => {
+      if (!repeat || e.detail === 0) press(key); // detail 0 = keyboard activation
+    });
+  }
+
+  $('power').addEventListener('click', async () => {
+    buzz();
+    try {
+      const { result } = await api('/api/power');
+      if (result === 'waking') toast('Switching the TV on…', 'info');
+    } catch (err) { showError(err); }
+  });
+
+  $('retry').addEventListener('click', async () => {
+    toast('Look at your TV and choose "Allow".', 'info');
+    try { await api('/api/pair'); toast('Connected to the TV.', 'info'); } catch (err) { showError(err); }
+  });
+
+  // ---------- tabs ----------
+  function selectTab(name) {
+    for (const tab of document.querySelectorAll('[data-tab]')) {
+      const on = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', on);
+      $(`panel-${tab.dataset.tab}`).hidden = !on;
+    }
+  }
+  for (const tab of document.querySelectorAll('[data-tab]')) {
+    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+  }
+
+  // ---------- apps ----------
+  const BRAND_COLORS = {
+    'netflix': '#e50914', 'youtube': '#ff0033', 'prime video': '#1a98ff', 'disney+': '#113ccf',
+    'apple tv': '#2c2c30', 'spotify': '#1db954', 'plex': '#e5a00d', 'ard mediathek': '#003480',
+    'zdfmediathek': '#fa7d19', 'zdf': '#fa7d19', 'joyn': '#e6007e', 'rtl+': '#e40521', 'dazn': '#1f1f1f',
+    'magentatv': '#e20074', 'wow': '#6d28d9', 'paramount+': '#0064ff', 'twitch': '#9146ff',
+  };
+  function appColor(name) {
+    const known = BRAND_COLORS[name.toLowerCase()];
+    if (known) return known;
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return `hsl(${h} 42% 36%)`;
+  }
+  function appInitials(name) {
+    const words = name.replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/);
+    return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?')[0]).toUpperCase();
+  }
+  function renderApps(apps) {
+    const grid = $('apps');
+    grid.replaceChildren(...apps.map(app => {
+      const btn = document.createElement('button');
+      btn.className = 'app';
+      btn.title = app.name;
+      btn.innerHTML = '<span class="tile"></span><span class="app-name"></span>';
+      btn.querySelector('.tile').style.setProperty('--c', appColor(app.name));
+      btn.querySelector('.tile').textContent = appInitials(app.name);
+      btn.querySelector('.app-name').textContent = app.name;
+      btn.addEventListener('click', () => {
+        buzz();
+        api('/api/launch', { id: app.id, type: app.type, name: app.name })
+          .then(() => toast(`Opening ${app.name}…`, 'info'))
+          .catch(showError);
+      });
+      return btn;
+    }));
+  }
+  let appsFromTv = false;
+  async function loadApps() {
+    try {
+      const data = await (await fetch('/api/apps')).json();
+      renderApps(data.apps);
+      appsFromTv = data.source === 'tv';
+      $('appsNote').hidden = appsFromTv;
+    } catch { /* keep what we have */ }
+  }
+
+  // ---------- keyboard input for the TV ----------
+  $('textForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const text = $('textInput').value;
+    if (!text) return;
+    try { await api('/api/text', { text }); toast('Sent to the TV', 'info'); } catch (err) { showError(err); }
+  });
+
+  // ---------- live status from the server ----------
+  let last = {};
+  function render(s) {
+    $('tvName').textContent = s.name || 'Samsung TV';
+    document.title = s.name ? `${s.name} · Remote` : 'TV Remote';
+    document.body.classList.toggle('tv-off', s.power !== 'on');
+
+    let tone = 'wait', text, retry = false;
+    if (s.server === false) { tone = 'bad'; text = 'Can’t reach the remote server on your Mac'; }
+    else if (s.waking) { text = 'Switching on…'; }
+    else if (s.power === 'unknown') { text = 'Looking for the TV…'; }
+    else if (s.power !== 'on') { tone = 'idle'; text = 'TV is off'; }
+    else if (s.link === 'connected') { tone = 'ok'; text = 'Connected'; }
+    else if (s.link === 'pairing') { text = 'Choose “Allow” on your TV'; }
+    else if (s.link === 'connecting') { text = 'Connecting…'; }
+    else if (s.link === 'denied') { tone = 'bad'; text = 'Access denied on the TV.'; retry = true; }
+    else { text = 'Not connected.'; retry = true; }
+    $('status').dataset.tone = tone;
+    $('statusText').textContent = text;
+    $('retry').hidden = !retry;
+
+    $('kbHint').textContent = s.keyboard
+      ? 'The TV keyboard is open. Type here and press Send.'
+      : 'Select a search or text box on the TV first, then type here.';
+    $('kbHint').classList.toggle('live', !!s.keyboard);
+    if (s.keyboard && !last.keyboard) selectTab('keyboard');
+    if (s.link === 'connected' && last.link !== 'connected' && !appsFromTv) loadApps();
+    last = s;
+  }
+
+  const events = new EventSource('/api/events');
+  events.onmessage = e => render(JSON.parse(e.data));
+  events.onerror = () => render({ ...last, server: false });
+  loadApps();
+
+  // ---------- computer keyboard shortcuts ----------
+  const SHORTCUTS = {
+    ArrowUp: 'KEY_UP', ArrowDown: 'KEY_DOWN', ArrowLeft: 'KEY_LEFT', ArrowRight: 'KEY_RIGHT',
+    Enter: 'KEY_ENTER', Escape: 'KEY_RETURN', Backspace: 'KEY_RETURN',
+    h: 'KEY_HOME', s: 'KEY_SOURCE', i: 'KEY_INFO', g: 'KEY_GUIDE', m: 'KEY_MUTE',
+    '+': 'KEY_VOLUP', '=': 'KEY_VOLUP', '-': 'KEY_VOLDOWN',
+    PageUp: 'KEY_CHUP', PageDown: 'KEY_CHDOWN',
+  };
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    let key = SHORTCUTS[e.key] || SHORTCUTS[e.key.toLowerCase()];
+    if (/^[0-9]$/.test(e.key)) key = `KEY_${e.key}`;
+    if (e.key === ' ') key = playing ? 'KEY_PAUSE' : 'KEY_PLAY';
+    if (!key) return;
+    e.preventDefault();
+    press(key, e.repeat);
+    flash(key);
+  });
+</script>
+</body>
+</html>
